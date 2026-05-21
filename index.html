@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VSEPR 3D Molecular Geometry — Interactive Model</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  --bg: #050a12;
+  --surface: #0b1220;
+  --panel: #0f1a2e;
+  --border: rgba(100,180,255,0.12);
+  --accent: #4fc3f7;
+  --accent2: #7c4dff;
+  --accent3: #00e5ff;
+  --text: #e8f4fd;
+  --muted: #6b8aab;
+  --atom-c: #4fc3f7;
+  --atom-h: #ffffff;
+  --atom-o: #ff5252;
+  --atom-n: #7c4dff;
+  --atom-lone: rgba(120,80,255,0.5);
+  --glow: 0 0 20px rgba(79,195,247,0.3);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'Syne',sans-serif; color:var(--text); }
+
+/* ── LAYOUT ── */
+#app { display:grid; grid-template-columns:260px 1fr 220px; grid-template-rows:56px 1fr 80px; height:100vh; }
+
+/* ── TOPBAR ── */
+#topbar {
+  grid-column:1/-1; grid-row:1;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:16px;
+  padding:0 20px;
+}
+#topbar h1 { font-size:18px; font-weight:800; letter-spacing:-0.5px; }
+#topbar h1 span { color:var(--accent); }
+.topbadge { font-family:'Space Mono',monospace; font-size:10px; padding:3px 8px; border:1px solid var(--accent); color:var(--accent); border-radius:3px; letter-spacing:0.5px; }
+.topbadge.v2 { border-color:var(--accent2); color:var(--accent2); }
+#topbar .spacer { flex:1; }
+#anim-btn {
+  padding:7px 16px; font-family:'Syne',sans-serif; font-size:12px; font-weight:600;
+  background:linear-gradient(135deg,var(--accent2),var(--accent));
+  border:none; border-radius:4px; color:#fff; cursor:pointer; letter-spacing:0.5px;
+  transition:opacity .2s;
+}
+#anim-btn:hover { opacity:.85; }
+
+/* ── LEFT PANEL ── */
+#left-panel {
+  grid-column:1; grid-row:2;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  overflow-y:auto; padding:12px 0;
+}
+#left-panel::-webkit-scrollbar { width:4px; }
+#left-panel::-webkit-scrollbar-track { background:transparent; }
+#left-panel::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.mol-group-label {
+  font-family:'Space Mono',monospace; font-size:9px; letter-spacing:1.5px;
+  color:var(--muted); padding:10px 16px 5px; text-transform:uppercase;
+}
+.mol-item {
+  padding:9px 16px; cursor:pointer; border-left:2px solid transparent;
+  transition:all .15s; display:flex; flex-direction:column; gap:2px;
+}
+.mol-item:hover { background:rgba(79,195,247,0.06); border-left-color:rgba(79,195,247,0.4); }
+.mol-item.active { background:rgba(79,195,247,0.1); border-left-color:var(--accent); }
+.mol-name { font-size:13px; font-weight:600; }
+.mol-type { font-family:'Space Mono',monospace; font-size:10px; color:var(--muted); }
+.mol-examples { font-size:10px; color:rgba(108,160,200,0.7); margin-top:1px; }
+
+/* ── CANVAS AREA ── */
+#canvas-wrap {
+  grid-column:2; grid-row:2;
+  position:relative; overflow:hidden; background:var(--bg);
+}
+#canvas-wrap canvas { display:block; width:100% !important; height:100% !important; }
+
+/* grid lines overlay */
+#canvas-wrap::before {
+  content:'';
+  position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(79,195,247,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79,195,247,0.025) 1px, transparent 1px);
+  background-size:40px 40px;
+  z-index:1;
+}
+
+/* molecule label overlay */
+#mol-label {
+  position:absolute; top:16px; left:50%; transform:translateX(-50%);
+  text-align:center; pointer-events:none; z-index:2;
+}
+#mol-label .label-name { font-size:22px; font-weight:800; letter-spacing:-0.5px; }
+#mol-label .label-sub { font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); letter-spacing:1px; margin-top:2px; }
+
+/* atom legend */
+#atom-legend {
+  position:absolute; bottom:12px; left:16px; z-index:2;
+  display:flex; flex-direction:column; gap:6px; pointer-events:none;
+}
+.legend-row { display:flex; align-items:center; gap:6px; font-family:'Space Mono',monospace; font-size:10px; color:var(--muted); }
+.legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+/* measurement overlay */
+#measurements {
+  position:absolute; top:60px; right:12px; z-index:2; pointer-events:none;
+  display:flex; flex-direction:column; gap:5px; align-items:flex-end;
+}
+.meas-chip {
+  font-family:'Space Mono',monospace; font-size:10px;
+  background:rgba(11,18,32,0.85); border:1px solid var(--border);
+  padding:4px 8px; border-radius:3px; backdrop-filter:blur(4px);
+}
+.meas-chip span { color:var(--accent); }
+
+/* ── RIGHT PANEL ── */
+#right-panel {
+  grid-column:3; grid-row:2;
+  background:var(--panel);
+  border-left:1px solid var(--border);
+  padding:14px 14px; overflow-y:auto;
+  display:flex; flex-direction:column; gap:14px;
+}
+#right-panel::-webkit-scrollbar { width:4px; }
+#right-panel::-webkit-scrollbar-thumb { background:var(--border); }
+
+.rp-section { display:flex; flex-direction:column; gap:8px; }
+.rp-label { font-family:'Space Mono',monospace; font-size:9px; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; }
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.stat-card {
+  background:rgba(5,10,18,0.6); border:1px solid var(--border); border-radius:4px;
+  padding:7px 8px;
+}
+.stat-val { font-family:'Space Mono',monospace; font-size:13px; font-weight:700; color:var(--accent); }
+.stat-key { font-size:9px; color:var(--muted); margin-top:1px; }
+
+.full-stat { grid-column:1/-1; }
+.full-stat .stat-val { font-size:11px; word-break:break-word; }
+
+/* view controls */
+.ctrl-row { display:flex; gap:5px; flex-wrap:wrap; }
+.ctrl-btn {
+  padding:5px 10px; font-family:'Space Mono',monospace; font-size:10px;
+  background:rgba(5,10,18,0.6); border:1px solid var(--border); color:var(--muted);
+  border-radius:3px; cursor:pointer; transition:all .15s; letter-spacing:0.3px;
+}
+.ctrl-btn:hover { border-color:var(--accent); color:var(--accent); }
+.ctrl-btn.on { border-color:var(--accent); color:var(--accent); background:rgba(79,195,247,0.08); }
+
+/* sliders */
+.slider-row { display:flex; flex-direction:column; gap:4px; }
+.slider-top { display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:10px; color:var(--muted); }
+input[type=range] {
+  width:100%; height:3px; -webkit-appearance:none; appearance:none;
+  background:var(--border); border-radius:2px; outline:none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:12px; height:12px; border-radius:50%;
+  background:var(--accent); cursor:pointer; box-shadow:var(--glow);
+}
+
+/* export buttons */
+.export-btn {
+  padding:8px 12px; font-family:'Space Mono',monospace; font-size:10px;
+  background:rgba(5,10,18,0.8); border:1px solid var(--border); color:var(--text);
+  border-radius:4px; cursor:pointer; transition:all .15s; width:100%; text-align:left;
+  display:flex; align-items:center; gap:8px;
+}
+.export-btn:hover { border-color:var(--accent3); color:var(--accent3); }
+.export-btn .ext { color:var(--accent3); font-weight:700; min-width:28px; }
+.export-btn .desc { font-size:9px; color:var(--muted); display:block; margin-top:1px; }
+
+/* ── BOTTOM BAR ── */
+#bottombar {
+  grid-column:1/-1; grid-row:3;
+  background:var(--surface); border-top:1px solid var(--border);
+  display:flex; align-items:center; gap:0; padding:0;
+  overflow-x:auto;
+}
+.anim-tab {
+  padding:0 20px; height:80px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  cursor:pointer; border-right:1px solid var(--border); border-bottom:3px solid transparent;
+  transition:all .15s; min-width:110px;
+}
+.anim-tab:hover { background:rgba(79,195,247,0.05); }
+.anim-tab.active { border-bottom-color:var(--accent); background:rgba(79,195,247,0.08); }
+.anim-tab .at-name { font-size:11px; font-weight:700; letter-spacing:0.2px; }
+.anim-tab .at-sub { font-family:'Space Mono',monospace; font-size:9px; color:var(--muted); }
+
+/* progress */
+#progress-bar {
+  position:absolute; bottom:0; left:0; height:2px;
+  background:linear-gradient(90deg,var(--accent2),var(--accent)); width:0;
+  transition:width .05s linear; z-index:10; pointer-events:none;
+}
+
+/* loading */
+#loading {
+  position:fixed; inset:0; background:var(--bg);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
+  z-index:100; transition:opacity .5s;
+}
+#loading h2 { font-size:28px; font-weight:800; }
+#loading h2 span { color:var(--accent); }
+.load-bar { width:280px; height:2px; background:var(--border); border-radius:1px; }
+.load-fill { height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); border-radius:1px; animation:loadanim 1.5s ease forwards; }
+@keyframes loadanim { from{width:0} to{width:100%} }
+.load-sub { font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h2>VSEPR <span>3D</span> MODEL</h2>
+  <div class="load-bar"><div class="load-fill"></div></div>
+  <div class="load-sub">Initialising Three.js renderer...</div>
+</div>
+
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <h1>VSEPR <span>Molecular Geometry</span></h1>
+    <span class="topbadge">CHEMISTRY</span>
+    <span class="topbadge v2">3D INTERACTIVE</span>
+    <div class="spacer"></div>
+    <button id="anim-btn" onclick="toggleAnimation()">⏸ Pause Rotation</button>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div id="left-panel">
+    <div class="mol-group-label">2 Electron Pairs</div>
+    <div class="mol-item active" onclick="selectMol(0)"><span class="mol-name">Linear</span><span class="mol-type">AB₂ · 0 LP</span><span class="mol-examples">CO₂, BeF₂</span></div>
+
+    <div class="mol-group-label">3 Electron Pairs</div>
+    <div class="mol-item" onclick="selectMol(1)"><span class="mol-name">Trigonal Planar</span><span class="mol-type">AB₃ · 0 LP</span><span class="mol-examples">BF₃, AlCl₃</span></div>
+    <div class="mol-item" onclick="selectMol(2)"><span class="mol-name">Bent (3)</span><span class="mol-type">AB₂L · 1 LP</span><span class="mol-examples">SO₂, O₃</span></div>
+
+    <div class="mol-group-label">4 Electron Pairs</div>
+    <div class="mol-item" onclick="selectMol(3)"><span class="mol-name">Tetrahedral</span><span class="mol-type">AB₄ · 0 LP</span><span class="mol-examples">CH₄, SiF₄</span></div>
+    <div class="mol-item" onclick="selectMol(4)"><span class="mol-name">Trigonal Pyramidal</span><span class="mol-type">AB₃L · 1 LP</span><span class="mol-examples">NH₃, PCl₃</span></div>
+    <div class="mol-item" onclick="selectMol(5)"><span class="mol-name">Bent (4)</span><span class="mol-type">AB₂L₂ · 2 LP</span><span class="mol-examples">H₂O, H₂S</span></div>
+
+    <div class="mol-group-label">5 Electron Pairs</div>
+    <div class="mol-item" onclick="selectMol(6)"><span class="mol-name">Trigonal Bipyramidal</span><span class="mol-type">AB₅ · 0 LP</span><span class="mol-examples">PCl₅, PF₅</span></div>
+    <div class="mol-item" onclick="selectMol(7)"><span class="mol-name">See-saw</span><span class="mol-type">AB₄L · 1 LP</span><span class="mol-examples">SF₄</span></div>
+    <div class="mol-item" onclick="selectMol(8)"><span class="mol-name">T-shaped</span><span class="mol-type">AB₃L₂ · 2 LP</span><span class="mol-examples">ClF₃, BrF₃</span></div>
+    <div class="mol-item" onclick="selectMol(9)"><span class="mol-name">Linear (5)</span><span class="mol-type">AB₂L₃ · 3 LP</span><span class="mol-examples">XeF₂, I₃⁻</span></div>
+
+    <div class="mol-group-label">6 Electron Pairs</div>
+    <div class="mol-item" onclick="selectMol(10)"><span class="mol-name">Octahedral</span><span class="mol-type">AB₆ · 0 LP</span><span class="mol-examples">SF₆</span></div>
+    <div class="mol-item" onclick="selectMol(11)"><span class="mol-name">Square Pyramidal</span><span class="mol-type">AB₅L · 1 LP</span><span class="mol-examples">ClF₅, BrF₅</span></div>
+    <div class="mol-item" onclick="selectMol(12)"><span class="mol-name">Square Planar</span><span class="mol-type">AB₄L₂ · 2 LP</span><span class="mol-examples">XeF₄</span></div>
+  </div>
+
+  <!-- CANVAS -->
+  <div id="canvas-wrap">
+    <div id="mol-label">
+      <div class="label-name" id="label-name">Linear</div>
+      <div class="label-sub" id="label-sub">AB₂ · Bond angle: 180° · 0 lone pairs</div>
+    </div>
+    <div id="atom-legend">
+      <div class="legend-row"><div class="legend-dot" style="background:#4fc3f7"></div>Central atom (A)</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#ff5252"></div>Bonded atom (B)</div>
+      <div class="legend-row"><div class="legend-dot" style="background:rgba(160,100,255,0.7)"></div>Lone pair (LP)</div>
+    </div>
+    <div id="measurements">
+      <div class="meas-chip">Bond angle: <span id="m-angle">180°</span></div>
+      <div class="meas-chip">Bond pairs: <span id="m-bp">2</span></div>
+      <div class="meas-chip">Lone pairs: <span id="m-lp">0</span></div>
+      <div class="meas-chip">Total pairs: <span id="m-tp">2</span></div>
+    </div>
+    <div id="progress-bar"></div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+
+    <div class="rp-section">
+      <div class="rp-label">Molecular Data</div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-val" id="rp-angle">180°</div><div class="stat-key">Bond angle</div></div>
+        <div class="stat-card"><div class="stat-val" id="rp-type">AB₂</div><div class="stat-key">Formula type</div></div>
+        <div class="stat-card"><div class="stat-val" id="rp-bp">2</div><div class="stat-key">Bond pairs</div></div>
+        <div class="stat-card"><div class="stat-val" id="rp-lp">0</div><div class="stat-key">Lone pairs</div></div>
+        <div class="stat-card full-stat"><div class="stat-val" id="rp-ex">CO₂, BeF₂, HgCl₂</div><div class="stat-key">Examples</div></div>
+      </div>
+    </div>
+
+    <div class="rp-section">
+      <div class="rp-label">View Controls</div>
+      <div class="ctrl-row">
+        <button class="ctrl-btn on" id="btn-wireframe" onclick="toggleWireframe()">Solid</button>
+        <button class="ctrl-btn" id="btn-bonds" onclick="toggleBonds()">No Bonds</button>
+        <button class="ctrl-btn" id="btn-lp" onclick="toggleLP()">Hide LP</button>
+      </div>
+      <div class="ctrl-row">
+        <button class="ctrl-btn" onclick="resetCamera()">Reset View</button>
+        <button class="ctrl-btn" onclick="setTopView()">Top</button>
+        <button class="ctrl-btn" onclick="setFrontView()">Front</button>
+      </div>
+    </div>
+
+    <div class="rp-section">
+      <div class="rp-label">Atom Scale</div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Atom size</span><span id="atom-scale-val">1.0×</span></div>
+        <input type="range" id="atom-scale" min="50" max="200" value="100" oninput="updateAtomScale(this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Bond radius</span><span id="bond-scale-val">1.0×</span></div>
+        <input type="range" id="bond-scale" min="30" max="200" value="100" oninput="updateBondScale(this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Auto-rotate speed</span><span id="speed-val">1.0×</span></div>
+        <input type="range" id="speed" min="0" max="300" value="100" oninput="updateSpeed(this.value)">
+      </div>
+    </div>
+
+    <div class="rp-section">
+      <div class="rp-label">Export / Download</div>
+      <button class="export-btn" onclick="exportOBJ()">
+        <span class="ext">.OBJ</span>
+        <span>Wavefront 3D Object<span class="desc">Compatible with Blender, Maya, 3ds Max</span></span>
+      </button>
+      <button class="export-btn" onclick="exportJSON()">
+        <span class="ext">.JSON</span>
+        <span>Geometry Data<span class="desc">Coordinates, bonds, atom types</span></span>
+      </button>
+      <button class="export-btn" onclick="exportPNG()">
+        <span class="ext">.PNG</span>
+        <span>High-res Render<span class="desc">4K screenshot of current view</span></span>
+      </button>
+      <button class="export-btn" onclick="exportSVG()">
+        <span class="ext">.SVG</span>
+        <span>Vector Diagram<span class="desc">Publication-ready 2D projection</span></span>
+      </button>
+      <button class="export-btn" onclick="exportAllJSON()">
+        <span class="ext">.ZIP</span>
+        <span>All 13 Molecules<span class="desc">Complete molecular dataset JSON</span></span>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="bottombar">
+    <div class="anim-tab active" onclick="setAnim(0)" id="anim-tab-0">
+      <span class="at-name">Auto Rotate</span>
+      <span class="at-sub">Continuous spin</span>
+    </div>
+    <div class="anim-tab" onclick="setAnim(1)" id="anim-tab-1">
+      <span class="at-name">Bond Pulse</span>
+      <span class="at-sub">Bond vibration</span>
+    </div>
+    <div class="anim-tab" onclick="setAnim(2)" id="anim-tab-2">
+      <span class="at-name">Breathing</span>
+      <span class="at-sub">Atom pulsation</span>
+    </div>
+    <div class="anim-tab" onclick="setAnim(3)" id="anim-tab-3">
+      <span class="at-name">Orbital Cloud</span>
+      <span class="at-sub">Electron density</span>
+    </div>
+    <div class="anim-tab" onclick="setAnim(4)" id="anim-tab-4">
+      <span class="at-name">Explode</span>
+      <span class="at-sub">Atom separation</span>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+// MOLECULAR DATA
+// ═══════════════════════════════════════════════════════
+const MOLECULES = [
+  {
+    name:'Linear', type:'AB₂', angle:'180°', bp:2, lp:0, tp:2,
+    examples:'CO₂, BeF₂, HgCl₂, BeCl₂',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.5,0,0], type:'B', color:0xff5252, r:0.4}
+    ],
+    bonds:[[0,1],[0,2]]
+  },
+  {
+    name:'Trigonal Planar', type:'AB₃', angle:'120°', bp:3, lp:0, tp:3,
+    examples:'BF₃, AlCl₃, SO₃',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-0.75,1.3,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-0.75,-1.3,0], type:'B', color:0xff5252, r:0.4}
+    ],
+    bonds:[[0,1],[0,2],[0,3]]
+  },
+  {
+    name:'Bent (from 3)', type:'AB₂L', angle:'~119°', bp:2, lp:1, tp:3,
+    examples:'SO₂, O₃, SnCl₂',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.4,-0.5,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.4,-0.5,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.4,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2]]
+  },
+  {
+    name:'Tetrahedral', type:'AB₄', angle:'109.5°', bp:4, lp:0, tp:4,
+    examples:'CH₄, SiF₄, NH₄⁺, CCl₄',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.2,1.2,0.85], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.2,1.2,-0.85], type:'B', color:0xff5252, r:0.4},
+      {pos:[1.2,-1.2,-0.85], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.2,-1.2,0.85], type:'B', color:0xff5252, r:0.4}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4]]
+  },
+  {
+    name:'Trigonal Pyramidal', type:'AB₃L', angle:'~107°', bp:3, lp:1, tp:4,
+    examples:'NH₃, PCl₃, NF₃, PH₃, H₃O⁺',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.3,-0.5,0.75], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.3,-0.5,0.75], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,-0.5,-1.3], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.5,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2],[0,3]]
+  },
+  {
+    name:'Bent (from 4)', type:'AB₂L₂', angle:'~104.5°', bp:2, lp:2, tp:4,
+    examples:'H₂O, H₂S, NH₂⁻',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.2,-0.7,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.2,-0.7,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0.6,1.1,0.75], type:'LP', color:0x9c4dff, r:0.28, lone:true},
+      {pos:[-0.6,1.1,0.75], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2]]
+  },
+  {
+    name:'Trigonal Bipyramidal', type:'AB₅', angle:'90°/120°', bp:5, lp:0, tp:5,
+    examples:'PCl₅, PF₅, SbCl₅, AsF₅',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-0.75,1.3,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-0.75,-1.3,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,-1.6], type:'B', color:0xff5252, r:0.4}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4],[0,5]]
+  },
+  {
+    name:'See-saw', type:'AB₄L', angle:'~117°/~180°', bp:4, lp:1, tp:5,
+    examples:'SF₄',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,-0.8,1.3], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,-0.8,-1.3], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.5,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4]]
+  },
+  {
+    name:'T-shaped', type:'AB₃L₂', angle:'~87°/~180°', bp:3, lp:2, tp:5,
+    examples:'ClF₃, BrF₃, IF₃',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.3,0], type:'LP', color:0x9c4dff, r:0.28, lone:true},
+      {pos:[0,-1.3,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2],[0,3]]
+  },
+  {
+    name:'Linear (from 5)', type:'AB₂L₃', angle:'180°', bp:2, lp:3, tp:5,
+    examples:'XeF₂, I₃⁻, Br₃⁻, ICl₂⁻',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[0,0,1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,-1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[1.4,0,0], type:'LP', color:0x9c4dff, r:0.28, lone:true},
+      {pos:[-0.7,1.2,0], type:'LP', color:0x9c4dff, r:0.28, lone:true},
+      {pos:[-0.7,-1.2,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2]]
+  },
+  {
+    name:'Octahedral', type:'AB₆', angle:'90°', bp:6, lp:0, tp:6,
+    examples:'SF₆, Mo(CO)₆',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.6,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.6,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.6,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,-1.6,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,-1.6], type:'B', color:0xff5252, r:0.4}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6]]
+  },
+  {
+    name:'Square Pyramidal', type:'AB₅L', angle:'~90°/~100°', bp:5, lp:1, tp:6,
+    examples:'ClF₅, IF₅, BrF₅',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.5,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,1.5], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,-1.5], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.5,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,-1.4,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4],[0,5]]
+  },
+  {
+    name:'Square Planar', type:'AB₄L₂', angle:'90°', bp:4, lp:2, tp:6,
+    examples:'XeF₄, PtCl₄²⁻',
+    atoms:[
+      {pos:[0,0,0], type:'A', color:0x4fc3f7, r:0.55},
+      {pos:[1.6,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[-1.6,0,0], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,0,-1.6], type:'B', color:0xff5252, r:0.4},
+      {pos:[0,1.4,0], type:'LP', color:0x9c4dff, r:0.28, lone:true},
+      {pos:[0,-1.4,0], type:'LP', color:0x9c4dff, r:0.28, lone:true}
+    ],
+    bonds:[[0,1],[0,2],[0,3],[0,4]]
+  }
+];
+
+// ═══════════════════════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════════════════════
+let scene, camera, renderer, molGroup, particleSystem;
+let autoRotate = true, rotSpeed = 0.008;
+let showWireframe = false, showBonds = true, showLP = true;
+let atomScaleMult = 1.0, bondScaleMult = 1.0;
+let currentMolIdx = 0, currentAnimMode = 0;
+let animTime = 0;
+let origPositions = [];
+
+function init() {
+  const wrap = document.getElementById('canvas-wrap');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(50, wrap.clientWidth/wrap.clientHeight, 0.1, 100);
+  camera.position.set(0, 2, 7);
+  camera.lookAt(0,0,0);
+
+  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  wrap.appendChild(renderer.domElement);
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x223355, 0.8);
+  scene.add(ambient);
+
+  const dirLight = new THREE.DirectionalLight(0x7fc8f8, 1.5);
+  dirLight.position.set(5,8,5);
+  dirLight.castShadow = true;
+  scene.add(dirLight);
+
+  const dirLight2 = new THREE.DirectionalLight(0xff8080, 0.6);
+  dirLight2.position.set(-5,-3,-5);
+  scene.add(dirLight2);
+
+  const pointLight = new THREE.PointLight(0x4fc3f7, 1.2, 20);
+  pointLight.position.set(0,4,2);
+  scene.add(pointLight);
+
+  const pointLight2 = new THREE.PointLight(0x7c4dff, 0.8, 20);
+  pointLight2.position.set(0,-4,-2);
+  scene.add(pointLight2);
+
+  // Particle background
+  createParticles();
+
+  // Drag to rotate
+  setupMouseDrag();
+  // Touch
+  setupTouch();
+  // Scroll to zoom
+  wrap.addEventListener('wheel', e => {
+    camera.position.z += e.deltaY * 0.01;
+    camera.position.z = Math.max(2, Math.min(15, camera.position.z));
+  }, {passive:true});
+
+  buildMolecule(0);
+  animate();
+
+  window.addEventListener('resize', onResize);
+  setTimeout(()=>{
+    const l = document.getElementById('loading');
+    l.style.opacity='0';
+    setTimeout(()=>l.style.display='none',500);
+  }, 1500);
+}
+
+function createParticles() {
+  const geo = new THREE.BufferGeometry();
+  const count = 400;
+  const pos = new Float32Array(count*3);
+  for(let i=0;i<count;i++){
+    pos[i*3]=(Math.random()-0.5)*30;
+    pos[i*3+1]=(Math.random()-0.5)*30;
+    pos[i*3+2]=(Math.random()-0.5)*30-5;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({color:0x4fc3f7, size:0.04, transparent:true, opacity:0.4});
+  particleSystem = new THREE.Points(geo,mat);
+  scene.add(particleSystem);
+}
+
+let mouseDown=false, lastMX=0, lastMY=0, molRotX=0, molRotY=0;
+function setupMouseDrag() {
+  const c = renderer.domElement;
+  c.addEventListener('mousedown',e=>{mouseDown=true;lastMX=e.clientX;lastMY=e.clientY;autoRotate=false;document.getElementById('anim-btn').textContent='▶ Resume Rotation';});
+  window.addEventListener('mouseup',()=>{mouseDown=false;});
+  window.addEventListener('mousemove',e=>{
+    if(!mouseDown||!molGroup)return;
+    molRotY+=(e.clientX-lastMX)*0.01;
+    molRotX+=(e.clientY-lastMY)*0.01;
+    molGroup.rotation.y=molRotY;
+    molGroup.rotation.x=molRotX;
+    lastMX=e.clientX;lastMY=e.clientY;
+  });
+}
+function setupTouch() {
+  const c = renderer.domElement;
+  let lx=0,ly=0;
+  c.addEventListener('touchstart',e=>{lx=e.touches[0].clientX;ly=e.touches[0].clientY;autoRotate=false;},{passive:true});
+  c.addEventListener('touchmove',e=>{
+    if(!molGroup)return;
+    molRotY+=(e.touches[0].clientX-lx)*0.01;
+    molRotX+=(e.touches[0].clientY-ly)*0.01;
+    molGroup.rotation.y=molRotY;
+    molGroup.rotation.x=molRotX;
+    lx=e.touches[0].clientX;ly=e.touches[0].clientY;
+  },{passive:true});
+}
+
+function buildMolecule(idx) {
+  if(molGroup) scene.remove(molGroup);
+  molGroup = new THREE.Group();
+  const mol = MOLECULES[idx];
+  origPositions = mol.atoms.map(a=>[...a.pos]);
+
+  mol.atoms.forEach((atom, i) => {
+    if(atom.lone && !showLP) return;
+    const r = atom.r * atomScaleMult;
+    let geo, mat;
+    if(atom.lone) {
+      geo = new THREE.SphereGeometry(r, 16, 16);
+      mat = new THREE.MeshPhysicalMaterial({
+        color:atom.color, transparent:true, opacity:0.45,
+        roughness:0.2, metalness:0, wireframe:false,
+        emissive:atom.color, emissiveIntensity:0.3
+      });
+    } else {
+      geo = new THREE.SphereGeometry(r, 32, 32);
+      mat = new THREE.MeshPhysicalMaterial({
+        color:atom.color, roughness:0.15, metalness:0.1,
+        clearcoat:0.8, clearcoatRoughness:0.1,
+        reflectivity:0.5,
+        emissive:atom.color, emissiveIntensity:0.08,
+        wireframe:showWireframe
+      });
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...atom.pos);
+    mesh.castShadow = true;
+    mesh.userData = {atomIdx:i, isLone:atom.lone, origPos:[...atom.pos], baseR:r};
+    molGroup.add(mesh);
+  });
+
+  if(showBonds) {
+    mol.bonds.forEach(([a,b]) => {
+      const p1 = new THREE.Vector3(...mol.atoms[a].pos);
+      const p2 = new THREE.Vector3(...mol.atoms[b].pos);
+      createBond(p1, p2);
+    });
+  }
+
+  // Glow rings for lone pairs
+  mol.atoms.forEach(atom => {
+    if(!atom.lone || !showLP) return;
+    const ringGeo = new THREE.TorusGeometry(atom.r*1.8*atomScaleMult, 0.04*bondScaleMult, 8, 32);
+    const ringMat = new THREE.MeshBasicMaterial({color:0x9c4dff, transparent:true, opacity:0.4});
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(...atom.pos);
+    ring.userData.isRing = true;
+    molGroup.add(ring);
+  });
+
+  molGroup.rotation.x = molRotX;
+  molGroup.rotation.y = molRotY;
+  scene.add(molGroup);
+}
+
+function createBond(p1, p2) {
+  const direction = new THREE.Vector3().subVectors(p2, p1);
+  const length = direction.length();
+  const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+
+  const geo = new THREE.CylinderGeometry(0.08*bondScaleMult, 0.08*bondScaleMult, length, 16, 1);
+  const mat = new THREE.MeshPhysicalMaterial({
+    color:0xaaccee, roughness:0.3, metalness:0.2, clearcoat:0.5,
+    emissive:0x224455, emissiveIntensity:0.1,
+    wireframe:showWireframe
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(mid);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.normalize());
+  mesh.userData.isBond = true;
+  molGroup.add(mesh);
+}
+
+// ═══════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════
+function animate() {
+  requestAnimationFrame(animate);
+  animTime += 0.016;
+
+  if(autoRotate && molGroup) {
+    molGroup.rotation.y += rotSpeed;
+    molRotY = molGroup.rotation.y;
+  }
+
+  particleSystem.rotation.y += 0.0002;
+
+  // Animation modes
+  if(molGroup) {
+    const mol = MOLECULES[currentMolIdx];
+    const meshes = molGroup.children.filter(c => !c.userData.isBond && !c.userData.isRing);
+
+    if(currentAnimMode === 1) {
+      // Bond pulse - scale bonds
+      molGroup.children.filter(c=>c.userData.isBond).forEach(b=>{
+        const s = 1 + 0.15*Math.sin(animTime*3);
+        b.scale.set(s,1,s);
+      });
+    }
+    if(currentAnimMode === 2) {
+      // Breathing - scale atoms
+      meshes.forEach((m,i) => {
+        const phase = i*0.4;
+        const s = 1 + 0.12*Math.sin(animTime*2+phase);
+        m.scale.setScalar(s);
+      });
+    }
+    if(currentAnimMode === 3) {
+      // Orbital cloud - oscillate LP opacity
+      molGroup.children.forEach(m=>{
+        if(m.userData.isLone && m.material) {
+          m.material.opacity = 0.25 + 0.3*Math.abs(Math.sin(animTime*1.5));
+        }
+        if(m.userData.isRing) {
+          m.rotation.x += 0.02;
+          m.material.opacity = 0.2 + 0.3*Math.abs(Math.sin(animTime*2));
+        }
+      });
+    }
+    if(currentAnimMode === 4) {
+      // Explode animation
+      const t = (Math.sin(animTime*0.8)+1)*0.5;
+      const expand = 1 + t*1.5;
+      meshes.forEach((m,i) => {
+        const orig = m.userData.origPos;
+        if(orig) { m.position.set(orig[0]*expand, orig[1]*expand, orig[2]*expand); }
+      });
+    }
+
+    // Reset positions when not in explode mode
+    if(currentAnimMode !== 4 && currentAnimMode !== 2) {
+      meshes.forEach(m=>{
+        const orig = m.userData.origPos;
+        if(orig) m.position.set(...orig);
+        m.scale.setScalar(1);
+      });
+    }
+    if(currentAnimMode !== 1) {
+      molGroup.children.filter(c=>c.userData.isBond).forEach(b=>b.scale.set(1,1,1));
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ═══════════════════════════════════════════════════════
+// UI FUNCTIONS
+// ═══════════════════════════════════════════════════════
+function selectMol(idx) {
+  currentMolIdx = idx;
+  document.querySelectorAll('.mol-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  buildMolecule(idx);
+  const m = MOLECULES[idx];
+  document.getElementById('label-name').textContent = m.name;
+  document.getElementById('label-sub').textContent = `${m.type} · Bond angle: ${m.angle} · ${m.lp} lone pair${m.lp!==1?'s':''}`;
+  document.getElementById('m-angle').textContent = m.angle;
+  document.getElementById('m-bp').textContent = m.bp;
+  document.getElementById('m-lp').textContent = m.lp;
+  document.getElementById('m-tp').textContent = m.tp;
+  document.getElementById('rp-angle').textContent = m.angle;
+  document.getElementById('rp-type').textContent = m.type;
+  document.getElementById('rp-bp').textContent = m.bp;
+  document.getElementById('rp-lp').textContent = m.lp;
+  document.getElementById('rp-ex').textContent = m.examples;
+}
+
+function toggleAnimation() {
+  autoRotate = !autoRotate;
+  document.getElementById('anim-btn').textContent = autoRotate ? '⏸ Pause Rotation' : '▶ Resume Rotation';
+}
+
+function toggleWireframe() {
+  showWireframe = !showWireframe;
+  const btn = document.getElementById('btn-wireframe');
+  btn.textContent = showWireframe ? 'Wireframe' : 'Solid';
+  btn.classList.toggle('on', !showWireframe);
+  buildMolecule(currentMolIdx);
+}
+
+function toggleBonds() {
+  showBonds = !showBonds;
+  const btn = document.getElementById('btn-bonds');
+  btn.textContent = showBonds ? 'No Bonds' : 'Show Bonds';
+  btn.classList.toggle('on', showBonds);
+  buildMolecule(currentMolIdx);
+}
+
+function toggleLP() {
+  showLP = !showLP;
+  const btn = document.getElementById('btn-lp');
+  btn.textContent = showLP ? 'Hide LP' : 'Show LP';
+  btn.classList.toggle('on', showLP);
+  buildMolecule(currentMolIdx);
+}
+
+function resetCamera() {
+  camera.position.set(0,2,7);
+  camera.lookAt(0,0,0);
+  molRotX=0; molRotY=0;
+  if(molGroup){molGroup.rotation.x=0;molGroup.rotation.y=0;}
+  autoRotate=true;
+  document.getElementById('anim-btn').textContent='⏸ Pause Rotation';
+}
+
+function setTopView() { camera.position.set(0,9,0.01); camera.lookAt(0,0,0); autoRotate=false; }
+function setFrontView() { camera.position.set(0,0,8); camera.lookAt(0,0,0); autoRotate=false; }
+
+function updateAtomScale(v) {
+  atomScaleMult = v/100;
+  document.getElementById('atom-scale-val').textContent = (v/100).toFixed(1)+'×';
+  buildMolecule(currentMolIdx);
+}
+function updateBondScale(v) {
+  bondScaleMult = v/100;
+  document.getElementById('bond-scale-val').textContent = (v/100).toFixed(1)+'×';
+  buildMolecule(currentMolIdx);
+}
+function updateSpeed(v) {
+  rotSpeed = (v/100)*0.008;
+  document.getElementById('speed-val').textContent = (v/100).toFixed(1)+'×';
+}
+
+function setAnim(mode) {
+  currentAnimMode = mode;
+  document.querySelectorAll('.anim-tab').forEach((t,i)=>t.classList.toggle('active',i===mode));
+}
+
+function onResize() {
+  const wrap = document.getElementById('canvas-wrap');
+  camera.aspect = wrap.clientWidth/wrap.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT FUNCTIONS
+// ═══════════════════════════════════════════════════════
+function downloadBlob(content, filename, mimeType) {
+  const blob = new Blob([content], {type:mimeType});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportOBJ() {
+  const mol = MOLECULES[currentMolIdx];
+  let objStr = `# VSEPR 3D Model - ${mol.name}\n# Generated by VSEPR 3D Interactive\n# Type: ${mol.type} | Bond Angle: ${mol.angle}\n# Examples: ${mol.examples}\n\n`;
+  let vCount = 1;
+  const verts = [];
+
+  // Approximate spheres as icosphere vertices
+  mol.atoms.forEach((atom, ai) => {
+    objStr += `# Atom ${ai}: type=${atom.type} pos=(${atom.pos.join(',')})\n`;
+    // Write 12 icosahedron vertices per atom as approximation
+    const t = 1.618;
+    const ico = [[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+    ico.forEach(v=>{
+      const len = Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
+      const r = atom.r * atomScaleMult;
+      objStr += `v ${(atom.pos[0]+v[0]/len*r).toFixed(4)} ${(atom.pos[1]+v[1]/len*r).toFixed(4)} ${(atom.pos[2]+v[2]/len*r).toFixed(4)}\n`;
+    });
+    verts.push(vCount); vCount+=12;
+  });
+
+  objStr += '\n# Bonds (approximate cylinder vertices)\n';
+  mol.bonds.forEach(([a,b],bi)=>{
+    const p1 = mol.atoms[a].pos, p2 = mol.atoms[b].pos;
+    const segs = 8;
+    const dx=p2[0]-p1[0],dy=p2[1]-p1[1],dz=p2[2]-p1[2];
+    const r = 0.08 * bondScaleMult;
+    for(let s=0;s<=1;s++) {
+      for(let i=0;i<segs;i++) {
+        const ang = (i/segs)*Math.PI*2;
+        const px = p1[0]+s*dx + r*Math.cos(ang);
+        const py = p1[1]+s*dy + r*Math.sin(ang);
+        const pz = p1[2]+s*dz;
+        objStr += `v ${px.toFixed(4)} ${py.toFixed(4)} ${pz.toFixed(4)}\n`;
+      }
+    }
+    objStr += `# Bond ${bi}: atoms ${a}-${b}\n`;
+  });
+
+  objStr += '\n# Atom colors (use in material file)\n';
+  objStr += '# Central atom (A): RGB 79,195,247 (#4fc3f7)\n';
+  objStr += '# Bonded atoms (B): RGB 255,82,82 (#ff5252)\n';
+  objStr += '# Lone pairs (LP): RGB 156,77,255 (#9c4dff)\n';
+
+  const mtlStr = `# VSEPR Material File\n# ${mol.name}\n\nnewmtl CentralAtom\nKd 0.310 0.765 0.969\nKs 0.5 0.5 0.5\nNs 64\n\nnewmtl BondedAtom\nKd 1.000 0.322 0.322\nKs 0.5 0.5 0.5\nNs 64\n\nnewmtl LonePair\nKd 0.612 0.302 1.000\nd 0.5\n\nnewmtl Bond\nKd 0.680 0.800 0.933\nKs 0.3 0.3 0.3\nNs 32\n`;
+
+  downloadBlob(objStr, `VSEPR_${mol.name.replace(/ /g,'_')}.obj`, 'text/plain');
+  setTimeout(()=>downloadBlob(mtlStr, `VSEPR_${mol.name.replace(/ /g,'_')}.mtl`, 'text/plain'), 300);
+}
+
+function exportJSON() {
+  const mol = MOLECULES[currentMolIdx];
+  const data = {
+    name: mol.name, formulaType: mol.type, bondAngle: mol.angle,
+    bondPairs: mol.bp, lonePairs: mol.lp, totalPairs: mol.tp,
+    examples: mol.examples,
+    atoms: mol.atoms.map((a,i)=>({
+      id: i, type: a.type,
+      position: {x:a.pos[0], y:a.pos[1], z:a.pos[2]},
+      radius: a.r, color: '#'+a.color.toString(16).padStart(6,'0'),
+      isLonePair: !!a.lone
+    })),
+    bonds: mol.bonds.map(([a,b])=>({atom1:a, atom2:b, length:
+      Math.sqrt(mol.atoms.map((at,i)=>mol.atoms[a].pos[i]-mol.atoms[b].pos[i]).reduce((s,v)=>s+v*v,0)).toFixed(3)
+    })),
+    metadata: {
+      generator:'VSEPR 3D Interactive Model',
+      theory:'Valence Shell Electron Pair Repulsion (VSEPR)',
+      units:'Angstroms (relative)',
+      colorScheme:'CPK-inspired',
+      timestamp: new Date().toISOString()
+    }
+  };
+  downloadBlob(JSON.stringify(data,null,2), `VSEPR_${mol.name.replace(/ /g,'_')}.json`, 'application/json');
+}
+
+function exportPNG() {
+  renderer.render(scene, camera);
+  const dataURL = renderer.domElement.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href=dataURL;
+  a.download=`VSEPR_${MOLECULES[currentMolIdx].name.replace(/ /g,'_')}_render.png`;
+  a.click();
+}
+
+function exportSVG() {
+  const mol = MOLECULES[currentMolIdx];
+  const W=800, H=600, cx=400, cy=300, scale=80;
+
+  // Simple 2D projection (y-axis)
+  const proj = mol.atoms.map(a=>({
+    x: cx + a.pos[0]*scale - a.pos[2]*scale*0.4,
+    y: cy - a.pos[1]*scale - a.pos[2]*scale*0.2,
+    r: a.r*scale*0.9,
+    color: '#'+a.color.toString(16).padStart(6,'0'),
+    type: a.type, lone: a.lone
+  }));
+
+  let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="background:#050a12">
+  <defs>
+    <radialGradient id="ga" cx="35%" cy="35%"><stop offset="0%" stop-color="#b0e8ff"/><stop offset="100%" stop-color="#1a6a9c"/></radialGradient>
+    <radialGradient id="gb" cx="35%" cy="35%"><stop offset="0%" stop-color="#ff9090"/><stop offset="100%" stop-color="#aa2020"/></radialGradient>
+    <radialGradient id="glp" cx="35%" cy="35%"><stop offset="0%" stop-color="#cc88ff" stop-opacity="0.8"/><stop offset="100%" stop-color="#5b1fa0" stop-opacity="0.4"/></radialGradient>
+  </defs>
+  <text x="400" y="40" text-anchor="middle" font-family="monospace" font-size="22" font-weight="bold" fill="#4fc3f7">${mol.name}</text>
+  <text x="400" y="62" text-anchor="middle" font-family="monospace" font-size="13" fill="#6b8aab">${mol.type} | Bond angle: ${mol.angle} | ${mol.lp} lone pair${mol.lp!==1?'s':''}</text>\n`;
+
+  // Bonds
+  mol.bonds.forEach(([a,b])=>{
+    const p1=proj[a],p2=proj[b];
+    svg += `  <line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#6699aa" stroke-width="4" stroke-linecap="round"/>\n`;
+  });
+
+  // Atoms
+  proj.forEach((p,i)=>{
+    const gid = p.lone?'glp':(p.type==='A'?'ga':'gb');
+    svg += `  <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="url(#${gid})" stroke="${p.color}" stroke-width="2" opacity="${p.lone?0.6:1}"/>\n`;
+    if(!p.lone) svg += `  <text x="${p.x.toFixed(1)}" y="${(p.y+5).toFixed(1)}" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="16" fill="white">${p.type}</text>\n`;
+    else svg += `  <text x="${p.x.toFixed(1)}" y="${(p.y+4).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="11" fill="#cc88ff">LP</text>\n`;
+  });
+
+  svg += `  <text x="20" y="560" font-family="monospace" font-size="10" fill="#334455">Generated by VSEPR 3D Interactive | Examples: ${mol.examples}</text>
+</svg>`;
+  downloadBlob(svg, `VSEPR_${mol.name.replace(/ /g,'_')}.svg`, 'image/svg+xml');
+}
+
+function exportAllJSON() {
+  const all = {
+    title: 'VSEPR Molecular Geometry — Complete Dataset',
+    theory: 'Valence Shell Electron Pair Repulsion',
+    totalMolecules: MOLECULES.length,
+    molecules: MOLECULES.map((mol,idx)=>({
+      index: idx,
+      name: mol.name,
+      formulaType: mol.type,
+      bondAngle: mol.angle,
+      bondPairs: mol.bp,
+      lonePairs: mol.lp,
+      totalElectronPairs: mol.tp,
+      examples: mol.examples,
+      atoms: mol.atoms.map((a,i)=>({
+        id:i, type:a.type,
+        position:{x:a.pos[0],y:a.pos[1],z:a.pos[2]},
+        radius:a.r,
+        hexColor:'#'+a.color.toString(16).padStart(6,'0'),
+        isLonePair:!!a.lone
+      })),
+      bonds: mol.bonds
+    })),
+    metadata: {
+      generator:'VSEPR 3D Interactive Model',
+      version:'1.0',
+      colorScheme:{centralAtom:'#4fc3f7',bondedAtom:'#ff5252',lonePair:'#9c4dff',bond:'#aaccee'},
+      units:'Relative Angstroms',
+      timestamp: new Date().toISOString()
+    }
+  };
+  downloadBlob(JSON.stringify(all,null,2), 'VSEPR_Complete_Dataset.json', 'application/json');
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
